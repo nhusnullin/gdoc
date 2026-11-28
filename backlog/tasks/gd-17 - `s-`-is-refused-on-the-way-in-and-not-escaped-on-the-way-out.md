@@ -1,10 +1,10 @@
 ---
 id: GD-17
 title: '`[s:` is refused on the way in and not escaped on the way out'
-status: In Progress
+status: To check
 assignee: []
 created_date: '2026-11-28T10:49:00Z'
-updated_date: '2026-11-28T14:03:00Z'
+updated_date: '2026-11-28T19:51:00Z'
 labels:
   - worth-later
 dependencies: []
