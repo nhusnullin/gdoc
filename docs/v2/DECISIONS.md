@@ -130,6 +130,7 @@ replaced it)`, or `measured`. Nothing else.
 | 2026-11-28 | An edit keeps the look of the words it replaces: the insert goes at the span's end, in front of the delete | holds | DECISIONS.md |
 | 2026-11-28 | A replace block over a colleague's comment is proposed, and names the comment | holds | DECISIONS.md |
 | 2026-11-28 | One edit replaces and writes at most 1000 units, where the ceiling was 300 | holds | DECISIONS.md |
+| 2026-12-16 | Edit mode writes a block directly: whole new paragraphs behind a quoted one, in the house look, painted yellow | holds | DECISIONS.md |
 
 **An entry is never edited after this, except its status line.** A decision that
 changes is a new entry, dated today, with a new row here, and the old entry's
@@ -2584,3 +2585,71 @@ and 1001 as literals.
 
 Serves principle 3, amended 2026-11-28: the door is the same door, and its
 ceiling is higher.
+
+## 2026-12-16. Edit mode writes a block directly: whole new paragraphs behind a quoted one, in the house look, painted yellow.
+
+Nail's decision, in chat on the date above. He saw a bullet list added "in
+edit mode" to a published document whose items stood further apart than the
+list above it, and asked for the same gap. The measurement, backlog task
+GD-59: gdoc had not written that list. `propose --edit` took words inside one
+paragraph only, so the session wrote the new chapter with the Google Docs
+connector, and each new paragraph took the 12pt of the list item it landed
+behind, where the house puts 3pt between items. He was asked: "Разрешаешь gdoc
+в edit-режиме писать новые абзацы и списки напрямую, жёлтым?" and answered: "Так,
+ну я разрешаю, да, эти изменения."
+
+It replaces one line of the edit mode entry of 2026-11-28, "Not built: ... a
+block in edit mode", and widens the edit door by a third grammar.
+
+**The rule.** With `--edit`, an entry of the block kind that names `after` is
+written directly. Its paragraphs take the look a block suggestion takes, the
+one `restyle.BlockLook` hands, so list items carry the house gap between them
+and the body gap after the last. Every new character is painted the edit
+yellow, no comment is left, and `gdoc seen` takes the yellow off as it does
+for words.
+
+**The sentence the trust guardian signed.** "A block edit inserts whole new
+paragraphs at one index the command granted from its own read at the required
+revision, the start of the paragraph behind a quoted one, as text that ends in
+a paragraph mark and carries no control character but the newline, under the
+1000 unit ceiling. It takes the bullets off its whole insertion before it
+gives any, styles nothing outside that insertion, paints exactly that
+insertion the edit yellow as its last request, and deletes nothing. It has the
+two callers `GrantEdit` already has, and `gdoc mcp` reaches none of it."
+
+**What the guardian vetoed, and what lifted it.** The first design named
+`createParagraphBullets` and no `deleteParagraphBullets`. MEASURED.md, "A block
+of new paragraphs, proposed in one SUGGEST batch", holds that new text takes
+the list membership of the paragraph it lands in front of, and that a preset
+over an inherited list turns the whole list. As a suggestion a person can
+reject that. Written directly it would have renumbered the author's list
+outside the yellow, where `seen` never finds it. Two rules lifted the veto,
+both held by the guard on the wire: the second request takes the bullets off
+exactly the insertion, before any are given, and the inserted text ends in a
+newline and does not begin with one, so the insertion is whole paragraphs and
+never joins the paragraph behind.
+
+**What stays a suggestion.** A replace block, because it deletes whole
+paragraphs and this grammar deletes nothing. A block after the document's last
+paragraph, whose text opens with a newline. A task list, which nobody has
+asked for in edit mode. A block over 1000 units, which goes in as 2 blocks.
+A place where the paragraph behind opens with a pending suggestion.
+
+**What does not move.** Suggestions are the default. The two callers of
+`GrantEdit`, its absence from `gdoc mcp`, the words grammar, the clear and the
+1000 unit ceiling are what the entries of 2026-11-28 made them.
+
+**Not measured.** That a direct insert at the start of a heading leaves the
+heading its id, and that the neighbouring list keeps its glyph once the
+bullets come off first. `TestLiveEditModeWritesABlock` asks both of a document
+it makes itself.
+
+The tests: `TestABlockEditStylesNothingOutsideItsInsertion`,
+`TestABlockEditTakesBulletsOffItsWholeInsertionFirst`,
+`TestABlockEditEndsInAParagraphMark`, `TestABlockEditCarriesNoTab`,
+`TestOnlyThePaintNamesABackground` and `TestABlockEditDeletesNothing` in the
+guard, and `TestAnEditIsWordsOrABlockAfter` and
+`TestABlockEditIsReadBackPaintedAndSpaced` in `internal/edit`.
+
+Serves principle 3, amended 2026-11-28: the door is the same door, and it
+carries whole new paragraphs as well as words.

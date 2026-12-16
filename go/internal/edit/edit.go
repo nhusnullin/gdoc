@@ -45,11 +45,15 @@ func (c Checks) all() bool { return c.Words && c.Painted && c.Look }
 
 // Result is what one edit left behind.
 type Result struct {
-	Quoted      string   `json:"quoted"`
-	Replacement string   `json:"replacement"`
-	Verified    bool     `json:"verified"`
-	Checks      Checks   `json:"checks"`
-	Warnings    []string `json:"warnings,omitempty"`
+	Quoted      string `json:"quoted,omitempty"`
+	Replacement string `json:"replacement,omitempty"`
+	// After and Content are a block edit's: the words quoted from the
+	// paragraph it follows, and the paragraphs as the entry wrote them.
+	After    string   `json:"after,omitempty"`
+	Content  string   `json:"content,omitempty"`
+	Verified bool     `json:"verified"`
+	Checks   Checks   `json:"checks"`
+	Warnings []string `json:"warnings,omitempty"`
 	// Outcome is OutcomeUnknown when the batch went out and no answer came
 	// back, and empty everywhere else.
 	Outcome string `json:"outcome,omitempty"`
@@ -61,8 +65,11 @@ const OutcomeUnknown = "unknown"
 // Check is the shape rule for one edit, answered from the entry alone so a
 // caller can ask it of every entry before the first one leaves the machine.
 func Check(p propose.Proposal, mark string) error {
+	if p.Kind == propose.KindBlock {
+		return checkBlock(p, mark)
+	}
 	if p.Kind != propose.KindWords {
-		return fmt.Errorf("an edit replaces words with words, and this entry is the %q kind; propose it in a run without --edit, where it is a suggestion", p.Kind)
+		return fmt.Errorf("an edit replaces words with words or adds a block of paragraphs, and this entry is the %q kind; propose it in a run without --edit, where it is a suggestion", p.Kind)
 	}
 	if err := p.Check(mark); err != nil {
 		return err

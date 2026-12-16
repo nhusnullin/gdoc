@@ -37,6 +37,10 @@ type Placement struct {
 	// final newline, as a newline and the content without its trailing one, so
 	// the block's last paragraph owns that final mark: MEASURED.md row 7.
 	AtEnd bool
+	// BehindIsListItem says the paragraph an after block goes in front of is a
+	// list item. A block written directly reads it: its own last item is then
+	// not the last of a list, and takes the gap between items.
+	BehindIsListItem bool
 	// Paragraphs is what the document says today where the block is going: the
 	// anchor paragraph for an after block, and every paragraph a replace
 	// covers, each without its paragraph mark. It is what the preview read-back
@@ -98,6 +102,7 @@ func PlaceAfter(d *docs.Document, after string, content []Para) (Placement, erro
 			after)
 	}
 	place.Insert = behind.Paragraph.StartIndex
+	place.BehindIsListItem = behind.Paragraph.Bullet != nil
 	return place, nil
 }
 

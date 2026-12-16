@@ -225,6 +225,14 @@ type rawParagraph struct {
 		// the one way a break reaches a document gdoc published. M19 measured
 		// it: no pageBreak element comes back for either kind.
 		PageBreakBefore bool `json:"pageBreakBefore"`
+		// The space above and below, in points. A dimension with no
+		// magnitude is how the API writes zero.
+		SpaceAbove struct {
+			Magnitude float64 `json:"magnitude"`
+		} `json:"spaceAbove"`
+		SpaceBelow struct {
+			Magnitude float64 `json:"magnitude"`
+		} `json:"spaceBelow"`
 	} `json:"paragraphStyle"`
 	Bullet *struct {
 		NestingLevel int    `json:"nestingLevel"`
@@ -549,6 +557,8 @@ func paragraph(el rawElement, b body) *Paragraph {
 		Style:           el.Paragraph.ParagraphStyle.NamedStyleType,
 		HeadingID:       el.Paragraph.ParagraphStyle.HeadingID,
 		PageBreakBefore: el.Paragraph.ParagraphStyle.PageBreakBefore,
+		SpaceAbovePt:    el.Paragraph.ParagraphStyle.SpaceAbove.Magnitude,
+		SpaceBelowPt:    el.Paragraph.ParagraphStyle.SpaceBelow.Magnitude,
 		Positioned:      append([]string(nil), el.Paragraph.PositionedObjectIDs...),
 		StartIndex:      el.StartIndex,
 		EndIndex:        el.EndIndex,

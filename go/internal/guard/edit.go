@@ -41,6 +41,7 @@ type EditKind int
 const (
 	EditWords EditKind = 1 // delete the span, insert words, paint them
 	EditClear EditKind = 2 // set the spans' background to no colour
+	EditBlock EditKind = 3 // insert whole paragraphs at one index, paint them
 )
 
 // editGrant is what the next batch at the edit level may touch: the spans its
@@ -102,13 +103,18 @@ func (p *Policy) GrantEdit(id string) {
 // rule. TestASecondSpanGrantReplacesTheFirst and
 // TestAnUnreadableSpanGrantTakesTheStandingOneBack are the pins.
 func (p *Policy) AllowEditSpans(kind EditKind, revision string, spans []Span) {
-	if kind != EditWords && kind != EditClear {
-		p.note("an edit grant names the grammar it is for, an edit or a clear, and this one named neither; nothing may be edited")
+	if kind != EditWords && kind != EditClear && kind != EditBlock {
+		p.note("an edit grant names the grammar it is for, an edit, a clear or a block, and this one named none of them; nothing may be edited")
 		p.revokeEdit()
 		return
 	}
 	if kind == EditWords && len(spans) != 1 {
 		p.note("an edit grant for words names exactly one span, and this one named %d; nothing may be edited", len(spans))
+		p.revokeEdit()
+		return
+	}
+	if kind == EditBlock && len(spans) != 1 {
+		p.note("an edit grant for a block names exactly one index, and this one named %d; nothing may be edited", len(spans))
 		p.revokeEdit()
 		return
 	}
@@ -124,6 +130,17 @@ func (p *Policy) AllowEditSpans(kind EditKind, revision string, spans []Span) {
 	}
 	set := make(map[Span]bool, len(spans))
 	for _, s := range spans {
+		if kind == EditBlock {
+			// A block deletes nothing, so what it is granted is a place and
+			// not a range: one index, written as the span that is empty there.
+			if s.Start < 1 || s.End != s.Start {
+				p.note("the edit grant for a block names [%d,%d), which is not one index of body text; nothing may be edited", s.Start, s.End)
+				p.revokeEdit()
+				return
+			}
+			set[s] = true
+			continue
+		}
 		if s.Start < 1 || s.End <= s.Start {
 			p.note("the edit grant names the span [%d,%d), which is not a range of body text; nothing may be edited", s.Start, s.End)
 			p.revokeEdit()
@@ -153,9 +170,13 @@ func (p *Policy) grantedEdit() *editGrant {
 // opened, a rejectSuggestion or a named range, carries nothing here.
 //
 // The body is exactly requests and writeControl, writeControl is exactly the
-// granted revision under requiredRevisionId, and the requests are one of two
-// grammars: an edit, or a clear. Whatever writeMode would have said is not
-// asked, because the key itself is refused.
+// granted revision under requiredRevisionId, and the requests are one of three
+// grammars: an edit, a clear, or a block. Whatever writeMode would have said
+// is not asked, because the key itself is refused.
+//
+// A block is picked by the grant and never by the batch's shape: it opens
+// with an insertText as an edit does, so a batch that chose its own grammar
+// could ask for the looser of the two.
 func (p *Policy) judgeEditBatch(top map[string]json.RawMessage) error {
 	granted := p.grantedEdit()
 	if granted == nil {
@@ -184,6 +205,8 @@ func (p *Policy) judgeEditBatch(top map[string]json.RawMessage) error {
 	_, isClear := reqs[0]["updateTextStyle"]
 	var err error
 	switch {
+	case granted.kind == EditBlock:
+		err = judgeBlock(reqs, granted)
 	case isClear && granted.kind != EditClear:
 		err = refuse("this batch is a clear, and the spans this run granted are for an edit")
 	case isClear:
@@ -253,12 +276,7 @@ func judgeEdit(reqs []map[string]json.RawMessage, granted *editGrant) error {
 		if r < 0x20 || r == 0x7F || r == 0x2028 || r == 0x2029 {
 			return refuse("an edit inserts words inside one paragraph, and this text carries U+%04X", r)
 		}
-		// Docs strips a private-use character out of an inserted text, and
-		// a text that cannot be read as Unicode decodes to U+FFFD here while
-		// the server reads its own bytes. Either way the units counted below
-		// would not be the units that land, and the paint would reach a
-		// character this batch did not insert.
-		if (r >= 0xE000 && r <= 0xF8FF) || r == 0xFFFD || r == 0xFFFE || r == 0xFFFF || r == 0xFEFF || r == 0x85 {
+		if notStoredAsSent(r) {
 			return refuse("an edit's text carries U+%04X, which Docs may not store as sent, so the paint could not be held to the insertion", r)
 		}
 	}
@@ -283,6 +301,16 @@ func judgeEdit(reqs []map[string]json.RawMessage, granted *editGrant) error {
 		return refuse("an edit paints its words %s and sets nothing else", EditYellow)
 	}
 	return nil
+}
+
+// notStoredAsSent says whether Docs may store a character otherwise than as
+// it was sent. Docs strips a private-use character out of an inserted text,
+// and a text that cannot be read as Unicode decodes to U+FFFD here while the
+// server reads its own bytes. Either way the units counted would not be the
+// units that land, and the paint would reach a character the batch did not
+// insert.
+func notStoredAsSent(r rune) bool {
+	return (r >= 0xE000 && r <= 0xF8FF) || r == 0xFFFD || r == 0xFFFE || r == 0xFFFF || r == 0xFEFF || r == 0x85
 }
 
 // judgeClear holds the clear grammar: one updateTextStyle per granted span,

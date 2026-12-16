@@ -7,13 +7,48 @@
 // read it. This comment holds the rules, the reason for each, and the test
 // that pins it.
 //
-// # One shape: words for words, inside one paragraph
+// # Two shapes: words for words, and a block after a paragraph
 //
-// An edit is the words kind of a proposals file and nothing else: a quote
-// found exactly once, replaced by words that are not empty. A block is refused
-// by name and stays a suggestion. A plain deletion has no shape here, because
-// there would be nothing to paint and so nothing to find afterwards.
-// TestAnEditIsWordsForWords is the pin.
+// An edit of the words kind is a quote found exactly once, replaced by words
+// that are not empty. A plain deletion has no shape here, because there would
+// be nothing to paint and so nothing to find afterwards. An edit of the block
+// kind adds whole paragraphs behind a quoted one, and the section below holds
+// its rules. TestAnEditIsWordsOrABlockAfter is the pin.
+//
+// # A block: whole paragraphs behind a quoted one
+//
+// Nail's decision of 2026-12-16, DECISIONS.md. A new list had no route in
+// edit mode, so a session wrote one around gdoc with another tool, and every
+// item took the 12pt of the paragraph it landed behind where the house puts
+// 3pt between items (GD-59). So a block that names after is written directly:
+// propose.DirectBlock builds the same paragraphs in the same look a block
+// suggestion takes, with the bullets taken off the whole insertion first, and
+// BlockBatch adds the paint over exactly the insertion, last.
+// TestApplyBlockGrantsOneIndexAndWritesWholeParagraphs is the pin.
+//
+// A block whose last item goes in front of a list item is not the last of a
+// list, so it takes the gap between items: a new item between 2 old ones
+// reads as one of them. TestABlockInTheMiddleOfAListTakesTheItemGap is the
+// pin. What a block cannot do is the other end. An item added behind the
+// author's last item leaves that old item the 12pt it had, because a block
+// styles nothing outside its own insertion: backlog task GD-60.
+//
+// A replace block is refused and stays a suggestion, because it deletes whole
+// paragraphs and a direct edit deletes nothing. So are a block after the
+// document's last paragraph, whose text would open with a newline, a task
+// list, and a block over MaxUnits with its paragraph marks counted. A place
+// where the paragraph in front or the one behind holds a pending suggestion
+// is refused too: direct text set against somebody's proposal is not
+// measured. TestAnEditIsWordsOrABlockAfter and
+// TestABlockEditRefusesAPlaceItCannotWriteWholeParagraphsAt are the pins.
+//
+// The read-back asks three things of every new paragraph. It stands where it
+// was written and is not pending. Every character of it carries the edit
+// yellow, its paragraph mark included. It has the named style, the list
+// membership and the space below it that the look stated. The last is the
+// gap between list items, which is what this shape exists to get right: a
+// list whose items came back with the body gap is reported, not passed.
+// TestABlockEditIsReadBackPaintedAndSpaced is the pin.
 //
 // # The words an edit replaces have one look, and the new words keep it
 //

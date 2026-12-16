@@ -276,7 +276,10 @@ Serves principle 3. This is the safety property everything else stands on.
   direct-editable; and two grants are the exceptions, each given for one id
   and one run, never inherited and never remembered: the styling grant, and
   the edit grant below.
-- **The edit level is two exact grammars over granted spans.** `GrantEdit`
+- **The edit level is three exact grammars over granted spans.** The third,
+  added 2026-12-16, is a block: one insert of whole paragraphs at one granted
+  index, the bullets taken off exactly that insertion, styling held inside it,
+  and the paint over exactly it as the last request. `GrantEdit`
   raises one handed-in id for one run, for `propose --edit` and `seen` and
   nothing else. A batch there is an edit, which deletes one span, inserts
   words at its start and paints exactly those words `#FFF59D`, or a clear,
@@ -534,7 +537,15 @@ read-back asks the same place (DECISIONS.md, 2026-11-28).
 **Edit mode.** With `--edit` nothing is proposed. Each words entry replaces
 its quote in the document itself, the new words are painted the edit yellow
 `#FFF59D`, and no comment is left. The flag is on the command line or nowhere,
-it takes no `--md`, and `gdoc mcp` never offers it. An entry that is a block, a
+it takes no `--md`, and `gdoc mcp` never offers it. A block entry that names
+`after` is written directly too (DECISIONS.md, 2026-12-16): its whole new
+paragraphs go in at the start of the paragraph behind the quoted one, in the
+look a block suggestion takes, so list items carry the house gap between them
+and the body gap after the last, and every new character is painted. That
+batch takes the bullets off its own insertion before it gives any, styles
+nothing outside the insertion and deletes nothing. A replace block, a block
+after the document's last paragraph, a task list, a block over 1000 units, a
+place whose neighbours carry a pending suggestion, a
 quote that already carries a background or a link, and a quote that changes
 style part way are refused, and stay suggestions in a run without the flag. A
 quote at a style edge is edited: the words are inserted at the quote's end and
@@ -1297,7 +1308,8 @@ where it cannot.
 - Never direct-edit a document gdoc did not create, **except the one document a
   restyle or an edit run was granted, for the one run it was granted in**. The
   edit grant is the person's own word for edit mode, carried as `--edit` or
-  `seen` on the command line, and it opens words for words painted yellow, or
+  `seen` on the command line, and it opens words for words painted yellow,
+  whole new paragraphs behind a quoted one painted yellow (2026-12-16), or
   that yellow cleared, over spans the command read. Added 2026-11-28. Guard-enforced both
   ways: a handed-in id refuses a direct edit, and the grant raises one id to the
   styling level, where four styling request kinds carry, anything else is refused

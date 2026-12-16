@@ -106,10 +106,10 @@ into `docs/v2/DECISIONS.md`, not a refactor.
 - **Two doors in that wall, each one id for one run.** `Policy.GrantInPlace`
   opens four styling request kinds, none of which can change a character, and
   never narrows an id at the full level. `Policy.GrantEdit`, for `propose
-  --edit` and `seen` and never `gdoc mcp`, opens two exact grammars over spans
-  the command read at the required revision, words replaced and painted yellow
+  --edit` and `seen` and never `gdoc mcp`, opens three exact grammars at the
+  required revision, words replaced or whole paragraphs added, painted yellow,
   or that yellow cleared: `TestNothingAtLevelInPlaceCanChangeACharacter`,
-  `TestAnEditDeletesOnlyAGrantedSpan` and `TestGrantEditHasTwoCallers`.
+  `TestAnEditDeletesOnlyAGrantedSpan`, `TestABlockEditDeletesNothing` and `TestGrantEditHasTwoCallers`.
 - **A grant names one object and dies with the process.** `AllowCreateIn`,
   `AllowReject`, `AllowCopy`, `AllowMarker`, `AllowUpdateFrom`, `AllowAsset`,
   `AllowAccountRead`, called by `gdoc mcp`'s `login` and `auth status`,

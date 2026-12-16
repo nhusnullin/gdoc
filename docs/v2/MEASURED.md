@@ -50,6 +50,7 @@ earlier sections are frozen in [MEASURED-archive.md](MEASURED-archive.md).
 | 2026-11-07 | A block's suggestion ids with the house look, and at the end of a document | MEASURED.md |
 | 2026-11-28 | A painted direct edit, a stale revision, and two ways to clear a highlight | MEASURED.md |
 | 2026-11-28 | An insert at the end of the words it replaces takes their look | MEASURED.md |
+| 2026-12-16 | Whole paragraphs written directly in front of a list and of a heading | MEASURED.md |
 
 A measurement is never edited to match a later reading; a different answer is a
 new section in this file rather than a change in the archive, and the old one
@@ -1161,3 +1162,30 @@ then insert at the span's start, was not measured again here: it is the case
 the 2026-11-28 edit entry above carried, on a span with plain text both sides.
 
 Not measured: a span directly in front of or behind a link.
+
+## Whole paragraphs written directly in front of a list and of a heading
+
+2026-12-16, `TestLiveEditModeWritesABlock`, for backlog task GD-59. How taken:
+the real token, one document created in the Drive test folder and trashed
+after, holding a plain paragraph, 2 disc items, a `HEADING_1` and a last
+paragraph. A second session was handed the id at the suggest level and raised
+by `GrantEdit`, so both writes went through the guard's block grammar. Each
+write was one plain `batchUpdate`, not SUGGEST, at `requiredRevisionId`:
+`insertText` at the start of a paragraph, `deleteParagraphBullets` over the
+insertion, the house look, `createParagraphBullets`, and the paint last.
+
+| The block | Where it went in | What read back |
+|---|---|---|
+| 2 numbered items | at the start of the author's first disc item | numbered, in a list of their own; 3pt below each, because a list item stands behind them; both old items still disc, in their old list; the plain paragraph in front still plain |
+| a paragraph and 2 disc items | at the start of the author's heading | the paragraph plain with 12pt below; the items disc, in a list of their own, 3pt and 12pt; the heading still `HEADING_1` with the heading id it had |
+| 1 disc item | at the start of the author's second disc item | disc, with 3pt below; it joined the author's list, the same list id, and both old items kept their glyph and their gap |
+
+Every new run, paragraph marks included, read back `#FFF59D` and not pending,
+and one clear over the painted runs left none.
+
+So a preset that matches the list in front joins that list and turns nothing,
+and a new item between 2 old ones reads as one of them.
+
+Not measured: the same write without the `deleteParagraphBullets`, which the
+guard refuses, and a block in front of a paragraph that opens with a pending
+suggestion, which the command refuses.
