@@ -37,8 +37,8 @@ import (
 // command, a flag or a note a milestone adds names itself in this object, and
 // pipe_test.go holds the same exception over the goldens beside it.
 const (
-	helpObjectBytes  = 12225
-	helpObjectSHA256 = "9de147ac5dd019619b463ad4bf392e5a5a29109ef032ddb7bb1c53d502251989"
+	helpObjectBytes  = 12626
+	helpObjectSHA256 = "7d9a7b0600a652dd24a67bbe6eef0b497a7934cf6061ea64a069a42ca8cf88d4"
 )
 
 // frozenLogoPath stands in for where this machine caches the house logo. The

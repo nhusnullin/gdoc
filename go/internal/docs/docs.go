@@ -148,8 +148,15 @@ type Paragraph struct {
 	// A native pageBreak element, the one a person inserts by hand, is still a
 	// run of the paragraph and is still read as one. Both reach the projection,
 	// which prints the same placeholder for either.
-	PageBreakBefore bool  `json:"page_break_before,omitempty"`
-	Runs            []Run `json:"runs"`
+	PageBreakBefore bool `json:"page_break_before,omitempty"`
+	// SpaceAbovePt and SpaceBelowPt are the gap the paragraph itself states
+	// above and below it, in points, and 0 where it states none. They are not
+	// printed: the one reader is the read-back of a block written directly,
+	// which asks whether a new list item carries the gap it was written with.
+	// TestAParagraphKeepsTheSpaceItStates is the pin.
+	SpaceAbovePt float64 `json:"-"`
+	SpaceBelowPt float64 `json:"-"`
+	Runs         []Run   `json:"runs"`
 	// Positioned are the floating objects anchored to this paragraph, in the
 	// order the answer named them. The objects themselves are in Tab.Positioned.
 	Positioned []string `json:"positioned,omitempty"`

@@ -107,13 +107,102 @@ func TestEditModeIsOnlyTheFlagOnTheLine(t *testing.T) {
 	}
 }
 
-func TestEditRefusesABlockBeforeAnythingIsSent(t *testing.T) {
+// blockDoc is a Docs answer of whole paragraphs for the block edit tests. Each
+// paragraph is its text, whether it is painted, whether it is a list item and
+// the space below it.
+type blockPara struct {
+	text    string
+	painted bool
+	bullet  bool
+	below   float64
+}
+
+func blockDoc(revision string, paras ...blockPara) string {
+	at := 1
+	var out []string
+	for _, p := range paras {
+		style, bullet := "{}", ""
+		if p.painted {
+			style = editYellowStyle
+		}
+		if p.bullet {
+			bullet = `,"bullet":{"listId":"kix.list.9"}`
+		}
+		end := at + len(p.text)
+		out = append(out, fmt.Sprintf(`{"startIndex":%d,"endIndex":%d,"paragraph":{"elements":[{"startIndex":%d,"endIndex":%d,"textRun":{"content":%q,"textStyle":%s}}],"paragraphStyle":{"namedStyleType":"NORMAL_TEXT","spaceBelow":{"magnitude":%g,"unit":"PT"}}%s}}`,
+			at, end, at, end, p.text, style, p.below, bullet))
+		at = end
+	}
+	return `{"documentId":"` + proposeDocID + `","revisionId":"` + revision + `","tabs":[{"tabProperties":{"tabId":"t.0"},"documentTab":{"body":{"content":[` +
+		strings.Join(out, ",") + `]}}}]}`
+}
+
+const listBlock = `[{"kind":"block","after":"The board meets twice a year.","content":"- One\n- Two","why":"two more"}]`
+
+// editBlockAnswers is a document of two paragraphs, and then the same document
+// with the two list items between them, spaced as items are: the gaps are the
+// house's own, 3pt between items and 12pt after the last, stated as literals.
+func editBlockAnswers(firstBelow float64) []*answer {
+	head := blockPara{text: "The board meets twice a year.\n", below: 12}
+	tail := blockPara{text: "It reports to the owners.\n", below: 12}
+	return []*answer{
+		{method: "GET", match: proposeDocID + "?includeTabsContent", json: blockDoc("REV1", head, tail), once: true},
+		{method: "GET", match: proposeDocID + "?includeTabsContent", json: blockDoc("REV2", head,
+			blockPara{text: "One\n", painted: true, bullet: true, below: firstBelow},
+			blockPara{text: "Two\n", painted: true, bullet: true, below: 12}, tail)},
+		{method: "POST", match: proposeDocID + ":batchUpdate", json: `{}`},
+	}
+}
+
+func TestProposeEditWritesABlockDirectlyWithTheHouseGaps(t *testing.T) {
+	f := stubWire(t, &fakeWire{answers: editBlockAnswers(3)})
+	from := tempFile(t, "proposals.json", listBlock)
+
+	got, code := runJSON(t, "propose", proposeDocID, "--from", from, "--edit")
+	if code != 0 || got["ok"] != true {
+		t.Fatalf("propose --edit with a block: %v (exit %d)", got, code)
+	}
+	writes := f.writes()
+	if len(writes) != 1 {
+		t.Fatalf("one block edit is one write, and %d went out", len(writes))
+	}
+	body := string(writes[0].Body)
+	for _, never := range []string{"SUGGEST", "insertComment", "deleteContentRange"} {
+		if strings.Contains(body, never) {
+			t.Errorf("a block edit is not a suggestion, leaves no comment and deletes nothing, and the batch carries %s: %s", never, body)
+		}
+	}
+	if !strings.Contains(body, `"spaceBelow":{"magnitude":3,"unit":"PT"}`) || !strings.Contains(body, `"spaceBelow":{"magnitude":12,"unit":"PT"}`) {
+		t.Errorf("the first item is written with 3pt below it and the last with 12pt, which is the house list: %s", body)
+	}
+	judged(t, f)
+
+	one := dataOf(t, got)["edits"].([]any)[0].(map[string]any)
+	if one["sent"] != true || one["verified"] != true || one["after"] != "The board meets twice a year." {
+		t.Errorf("the block is reported sent, verified and by the paragraph it follows: %v", one)
+	}
+}
+
+func TestABlockEditWhoseItemsAreSpacedAsBodyTextIsNotVerified(t *testing.T) {
+	stubWire(t, &fakeWire{answers: editBlockAnswers(12)})
+	from := tempFile(t, "proposals.json", listBlock)
+	got, code := runJSON(t, "propose", proposeDocID, "--from", from, "--edit")
+	if code == 0 || got["ok"] != false {
+		t.Fatalf("a list whose items stand 12pt apart is the list GD-59 measured, and the run must say so: %v (exit %d)", got, code)
+	}
+	one := dataOf(t, got)["edits"].([]any)[0].(map[string]any)
+	if one["sent"] != true || one["verified"] != false {
+		t.Errorf("the write happened and was not confirmed: %v", one)
+	}
+}
+
+func TestEditRefusesAReplaceBlockBeforeAnythingIsSent(t *testing.T) {
 	f := stubWire(t, &fakeWire{answers: editAnswers()})
 	from := tempFile(t, "proposals.json", `[{"quoted":"reviewed annually","replacement":"reviewed every six months","why":"twice a year"},`+
-		`{"kind":"block","after":"The policy is reviewed annually by the board.","content":"A new paragraph.","why":"missing"}]`)
+		`{"kind":"block","replace_from":"The policy is","replace_to":"by the board.","content":"A new paragraph.","why":"rewritten"}]`)
 	got, code := runJSON(t, "propose", proposeDocID, "--from", from, "--edit")
 	if code == 0 || got["ok"] != false || !strings.Contains(fmt.Sprint(got["error"]), "entry 2") {
-		t.Fatalf("a block in an edit run must refuse the run and name its entry: %v (exit %d)", got, code)
+		t.Fatalf("a replace block in an edit run must refuse the run and name its entry: %v (exit %d)", got, code)
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("nothing may be read or sent when an entry is refused, and the wire saw %d calls", len(f.calls))

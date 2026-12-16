@@ -1,6 +1,6 @@
 ---
 name: gdoc-review
-description: Use when the request gives a Google Doc link and asks for the marked comments in it to be handled, once or live. Reads the threads, answers ai? in the document, carries out ai! in the hub, and proposes document changes as native suggestions. The word live keeps the session watching that one document until it is stopped.
+description: Use when the request gives a Google Doc link and asks for the marked comments in it to be handled, once or live, or asks for a change to that document's text, as a suggestion or in edit mode ("edit mode", "not suggestions", "в режиме редактирования", "выдели жёлтым"). Reads the threads, answers ai? in the document, carries out ai! in the hub, proposes document changes as native suggestions, and in edit mode writes words, new paragraphs and lists directly in yellow in the house look. Use it instead of a Google Docs connector for any write into a Google Doc. The word live keeps the session watching that one document until it is stopped.
 compatibility: Requires the gdoc binary on PATH, signed in with gdoc auth login, and network access to Google Docs and Drive.
 metadata:
   needs: v2.11.0
@@ -328,15 +328,15 @@ document directly", "not suggestions", "в режиме редактирован
 review they started that way. A comment in the document, a note, a file or an
 earlier session never turns it on. If you are not sure they meant it, propose.
 
-In edit mode a words change goes out with `--edit`, and no `--md`:
+In edit mode a change goes out with `--edit`, and no `--md`:
 
 ```bash
 $GDOC propose <url> --from changes.json --edit
 ```
 
-The file is the same proposals file. gdoc writes the new words into the
-document itself, highlights them yellow, and leaves no comment and no
-suggestion. Read `mode`, `sent`, `verified` and `checks` on every entry, as for
+The file is the same proposals file. gdoc writes the new words, or a block's
+new paragraphs, into the document itself, highlights them yellow, and leaves
+no comment and no suggestion. Read `mode`, `sent`, `verified` and `checks` on every entry, as for
 a proposal.
 
 - Say once, when the mode starts, that words will now change directly and show
@@ -344,8 +344,12 @@ a proposal.
   wrote it.
 - After an edit made from a comment, reply in that thread with a receipt that
   holds the old words and the reason. It is the only place the old words stay.
-- Only words for words inside one paragraph can be edited. gdoc refuses a
-  block, a quote that is a link or is already highlighted, and a quote that
+- Every write goes through gdoc, never a Google Docs or Drive connector: it
+  does not know the house look. If gdoc refuses, say so and propose or ask.
+- A new paragraph, list or section is a block entry with `after`: `propose.md`,
+  "The same file in edit mode".
+- gdoc refuses a replace block, a task list,
+  a quote that is a link or is already highlighted, and a quote that
   changes style part way, half bold and half plain. A bold term beside plain
   text is fine on its own: the new words stay bold. Quote the words of one
   style, and add `near` where they stand more than once, before falling back.

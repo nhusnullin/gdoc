@@ -591,6 +591,21 @@
 // TestNeighboursThatLookTheSameShareOneTextRequest and
 // TestALargeBlockStaysUnderThePeek are the pins.
 //
+// # A block written directly is the same paragraphs, with no comment
+//
+// Under `propose --edit` a block that names after is not proposed: it is
+// written into the document and painted, which is internal/edit's write and
+// Nail's decision of 2026-12-16. DirectBlock builds its requests here, from
+// the same layout and the same look requests BlockBatch sends, so a list
+// written directly and a list proposed are spaced alike. It differs in three
+// ways. The bullets come off the whole insertion as the second request,
+// before any list is given, because nobody can reject a direct write that
+// turned the author's list. It carries no comment, no chip and no delete. And
+// it refuses a replace, a place after the document's last paragraph and a
+// task list, which stay suggestions.
+// TestDirectBlockTakesTheBulletsOffBeforeItGivesAny and
+// TestDirectBlockRefusesAReplaceTheEndAndATask are the pins.
+//
 // A block after the document's last paragraph takes no look at all. Its own last
 // paragraph owns the body's old final mark, and measured live on 2026-11-07 the
 // batch there already left two suggestion ids where the promise is one, and the

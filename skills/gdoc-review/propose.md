@@ -299,17 +299,31 @@ report a proposal as landed because the command exited 0.
 ## The same file in edit mode
 
 `$GDOC propose <url> --from changes.json --edit` reads this file and writes
-each words entry directly, painted yellow, with no comment. `SKILL.md`, "Edit
-mode", says when. `why` is still required: it is what your receipt says.
+each words entry directly, painted yellow, with no comment. A block entry
+with `after` is written directly too: its new paragraphs go in behind the
+quoted one, in the house look, all yellow. `SKILL.md`, "Edit mode", says
+when. `why` is still required: it is what your receipt says.
 
 The envelope has `mode: "edit"` and one entry under `edits` per entry in the
 file, with `sent`, `verified` and three checks: `words` (the new words stand
 where the quote stood, and nothing is pending), `painted` (they carry the
-yellow) and `look` (they kept the style of the words they replaced). The run
-stops at the first entry it cannot send or cannot confirm.
+yellow) and `look` (they kept the style of the words they replaced; for a
+block, each new paragraph has its style, its list marker and the gap below it
+as written). The run stops at the first entry it cannot send or cannot confirm.
+
+A block in edit mode is `{"kind": "block", "after": "<words of the paragraph
+it follows>", "content": "<markdown>", "why": "..."}`. A new item in the
+middle of a list is a block after the item above it. One block holds at most
+1000 characters with its paragraph ends, so a longer section goes in as 2
+blocks, the 2nd after the last paragraph of the 1st. `checks.look` false on a
+block means the gaps or the list marker did not come back as written: say so.
+A block with `replace_from`, a block after the document's last paragraph and a
+task list are refused in edit mode and go as suggestions.
 
 An edit cannot be withdrawn, because there is no suggestion. To undo one, send
-a new edit that quotes the new words and puts the old ones back.
+a new edit that quotes the new words and puts the old ones back. A block
+written directly has no undo in gdoc: say so, and the person removes it in the
+document.
 
 ## Withdrawing a proposal
 

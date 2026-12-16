@@ -229,7 +229,7 @@ func TestAListEndsWhereTheListItemsEnd(t *testing.T) {
 		return testLook(style, bulleted, lastInList)
 	}
 	for i := range content {
-		lookOf(look, content, i)
+		lookOf(look, content, i, false)
 	}
 	want := []bool{false, true, false}
 	for i := range want {

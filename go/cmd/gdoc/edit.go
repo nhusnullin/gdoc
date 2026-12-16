@@ -1,7 +1,8 @@
 // Edit mode: `propose --edit`, which writes words directly and paints them
 // yellow, and `seen`, which takes the yellow off. Nail's decision of
-// 2026-11-28, DECISIONS.md. internal/edit holds the rules of the write, and
-// internal/guard the two grammars the level carries.
+// 2026-11-28, DECISIONS.md, and of 2026-12-16 for a block of whole paragraphs.
+// internal/edit holds the rules of the write, and internal/guard the three
+// grammars the level carries.
 
 package main
 
@@ -13,8 +14,10 @@ import (
 	"gdoc/internal/edit"
 	"gdoc/internal/emit"
 	"gdoc/internal/guard"
+	"gdoc/internal/house"
 	"gdoc/internal/propose"
 	"gdoc/internal/publish"
+	"gdoc/internal/restyle"
 )
 
 // editFlag is the one word that turns a propose run into direct edits. It is
@@ -25,8 +28,10 @@ const editFlag = "--edit"
 
 // editReport is one entry of an edit run, sent or not.
 type editReport struct {
-	Quoted      string       `json:"quoted"`
-	Replacement string       `json:"replacement"`
+	Quoted      string       `json:"quoted,omitempty"`
+	Replacement string       `json:"replacement,omitempty"`
+	After       string       `json:"after,omitempty"`
+	Content     string       `json:"content,omitempty"`
 	Sent        bool         `json:"sent"`
 	Verified    bool         `json:"verified"`
 	Checks      *edit.Checks `json:"checks,omitempty"`
@@ -72,8 +77,11 @@ func spansTo(p *guard.Policy, kind guard.EditKind) edit.Grant {
 // cmdProposeEdit is `propose --edit`: every entry of the file written directly,
 // one at a time, each after its own fresh read.
 //
-// Every entry is checked before the first one leaves the machine, so a block in
-// the file refuses the run rather than stopping it half way. The run stops at
+// A words entry replaces its quote, and a block entry that names after adds
+// its paragraphs behind the quoted one, in the house look a block suggestion
+// takes: internal/edit holds both. Every entry is checked before the first one
+// leaves the machine, so a replace block in the file refuses the run rather
+// than stopping it half way. The run stops at
 // the first entry that cannot be written and at the first the read-back cannot
 // confirm, as a propose run does.
 func cmdProposeEdit(ctx context.Context, a *args, docID string, proposals []propose.Proposal) emit.Result {
@@ -85,6 +93,13 @@ func cmdProposeEdit(ctx context.Context, a *args, docID string, proposals []prop
 			return emit.Result{OK: false, Error: fmt.Sprintf("entry %d: %s. Nothing was sent", i+1, err)}
 		}
 	}
+	// The look a block's new paragraphs take is the one a block suggestion
+	// takes, so a list written directly is spaced as a published one.
+	cfg, err := house.Load()
+	if err != nil {
+		return failed(err)
+	}
+	look := restyle.BlockLook(cfg)
 	r, policy, err := openEdit(docID)
 	if err != nil {
 		return failed(err)
@@ -95,7 +110,7 @@ func cmdProposeEdit(ctx context.Context, a *args, docID string, proposals []prop
 	}
 	data := editData{DocumentID: r.id, Mode: "edit", Colour: edit.Yellow, Tabs: len(d.Tabs), MultiTab: d.MultiTab()}
 	for _, p := range proposals {
-		data.Edits = append(data.Edits, editReport{Quoted: p.Quoted, Replacement: p.Replacement})
+		data.Edits = append(data.Edits, editReport{Quoted: p.Quoted, Replacement: p.Replacement, After: p.After, Content: p.Content})
 	}
 
 	var warns []string
@@ -108,23 +123,33 @@ func cmdProposeEdit(ctx context.Context, a *args, docID string, proposals []prop
 		if i == 0 {
 			held = d
 		}
-		res, err := edit.Apply(context.WithoutCancel(ctx), r.session, r.id, one, held, a.set.Mark, spansTo(policy, guard.EditWords))
+		// named is the words a person finds the entry by: its quote, or for a
+		// block the paragraph it follows.
+		named := one.Quoted
+		var res edit.Result
+		var err error
+		if one.Kind == propose.KindBlock {
+			named = one.After
+			res, err = edit.ApplyBlock(context.WithoutCancel(ctx), r.session, r.id, one, held, look, a.set.Mark, spansTo(policy, guard.EditBlock))
+		} else {
+			res, err = edit.Apply(context.WithoutCancel(ctx), r.session, r.id, one, held, a.set.Mark, spansTo(policy, guard.EditWords))
+		}
 		if err != nil {
 			data.Edits[i].Outcome = res.Outcome
 			if res.Outcome == edit.OutcomeUnknown {
 				return emit.Result{OK: false, Data: data, Warnings: r.warnings(warns...),
-					Error: fmt.Sprintf("edit %d (%q) was written and its answer was lost, so it may or may not be in the document. Read the document before sending it again", i+1, one.Quoted)}
+					Error: fmt.Sprintf("edit %d (%q) was written and its answer was lost, so it may or may not be in the document. Read the document before sending it again", i+1, named)}
 			}
 			return withStop(emit.Result{OK: false, Data: data, Warnings: r.warnings(warns...),
-				Error: fmt.Sprintf("edit %d (%q): %s", i+1, one.Quoted, err)}, err)
+				Error: fmt.Sprintf("edit %d (%q): %s", i+1, named, err)}, err)
 		}
 		checks := res.Checks
-		data.Edits[i] = editReport{Quoted: res.Quoted, Replacement: res.Replacement, Sent: true, Verified: res.Verified, Checks: &checks}
-		warns = append(warns, about(res.Quoted, res.Warnings)...)
+		data.Edits[i] = editReport{Quoted: res.Quoted, Replacement: res.Replacement, After: res.After, Content: res.Content, Sent: true, Verified: res.Verified, Checks: &checks}
+		warns = append(warns, about(named, res.Warnings)...)
 		if !res.Verified {
 			return emit.Result{OK: false, Data: data, Warnings: r.warnings(warns...),
 				Error: fmt.Sprintf("gdoc could not confirm that edit %d (%q) landed as written and painted, so nothing after it was sent. Look at it in the browser: %s",
-					i+1, one.Quoted, publish.DocumentURL(r.id))}
+					i+1, named, publish.DocumentURL(r.id))}
 		}
 	}
 	return emit.Result{OK: true, Data: data, Warnings: r.warnings(warns...)}

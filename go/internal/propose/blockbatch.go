@@ -88,17 +88,32 @@ type Look func(style string, bulleted, lastInList bool) (paragraph, text *docsre
 
 // lookOf is the look for the block's paragraph i, or nothing when there is no
 // look to hand.
-func lookOf(look Look, content []Para, i int) (*docsreq.Fields, *docsreq.Fields) {
+func lookOf(look Look, content []Para, i int, continues bool) (*docsreq.Fields, *docsreq.Fields) {
 	if look == nil {
 		return nil, nil
 	}
 	p := content[i]
-	bulleted := p.List != NotAList
-	// The last of a list is the one before a paragraph that is not a list item,
-	// which is restyle's lastInList: a bulleted list straight after a numbered
-	// one is one run of list items to both, so the two cannot space it apart.
-	last := bulleted && (i == len(content)-1 || content[i+1].List == NotAList)
-	return look(p.Style, bulleted, last)
+	return look(p.Style, p.List != NotAList, LastInList(content, i, continues))
+}
+
+// LastInList says whether the block's paragraph i is the last item of a list.
+//
+// The last of a list is the one before a paragraph that is not a list item,
+// which is restyle's lastInList: a bulleted list straight after a numbered
+// one is one run of list items to both, so the two cannot space it apart.
+// continues says the paragraph behind the whole block is a list item, so the
+// block's own last paragraph is not the last of anything. A proposal passes
+// false, as it always wrote; a block written directly passes what its
+// placement read. TestADirectBlockInFrontOfAListItemIsNotTheLastOfItsList is
+// the pin.
+func LastInList(content []Para, i int, continues bool) bool {
+	if content[i].List == NotAList {
+		return false
+	}
+	if i == len(content)-1 {
+		return !continues
+	}
+	return content[i+1].List == NotAList
 }
 
 // lookStretch is a run of neighbouring paragraphs whose text look is the same.
@@ -116,10 +131,10 @@ type lookStretch struct {
 // guard's peek: TestALargeBlockStaysUnderThePeek is the pin. Body paragraphs and
 // list items share the body's text look, so most blocks need one request or a
 // handful.
-func textLookStretches(look Look, content []Para) []lookStretch {
+func textLookStretches(look Look, content []Para, continues bool) []lookStretch {
 	var out []lookStretch
 	for i := range content {
-		_, text := lookOf(look, content, i)
+		_, text := lookOf(look, content, i, continues)
 		if text == nil || text.Empty() {
 			continue
 		}
@@ -267,54 +282,7 @@ func BlockBatch(place Placement, content []Para, look Look, why, assignee, mark 
 		"location": map[string]any{"index": place.Insert},
 		"text":     l.Text,
 	})
-	for i, p := range content {
-		if place.AtEnd && i == len(content)-1 {
-			// That paragraph owns the body's old final mark, and MEASURED.md
-			// row 7 came back with one suggestion id because nothing restated
-			// it. PlaceAfter has already refused an anchor that is not plain
-			// body text, so the style this paragraph inherits from that mark is
-			// the style the block asked for.
-			continue
-		}
-		style := docsreq.NewFields()
-		style.Put("namedStyleType", p.Style)
-		if para, _ := lookOf(look, content, i); para != nil && !para.Empty() {
-			for _, name := range strings.Split(para.Mask(), ",") {
-				style.Put(name, para.Set[name])
-			}
-		}
-		add("updateParagraphStyle", map[string]any{
-			"range":          spanOf(l.Paras[i].Start, l.Paras[i].End),
-			"paragraphStyle": style.Set,
-			"fields":         style.Mask(),
-		})
-	}
-	add("updateTextStyle", map[string]any{
-		"range":     spanOf(place.Insert, place.Insert+utf16Len(l.Text)),
-		"textStyle": map[string]any{},
-		"fields":    clearedMarks,
-	})
-	for _, s := range textLookStretches(look, content) {
-		add("updateTextStyle", map[string]any{
-			"range":     spanOf(l.Paras[s.from].Start, l.Paras[s.to].End),
-			"textStyle": s.text.Set,
-			"fields":    s.text.Mask(),
-		})
-	}
-	for i, p := range content {
-		at := l.Paras[i].Start
-		for _, r := range p.Runs {
-			end := at + utf16Len(r.Text)
-			if set, mask := runMarks(r); mask != "" {
-				add("updateTextStyle", map[string]any{
-					"range":     spanOf(at, end),
-					"textStyle": set,
-					"fields":    mask,
-				})
-			}
-			at = end
-		}
-	}
+	reqs = append(reqs, styleRequests(l, place, content, look, false)...)
 	for _, s := range listStretches(content) {
 		from, to := l.Paras[s.from].Start, l.Paras[s.to].End
 		if content[s.from].List == TaskList {
@@ -376,6 +344,68 @@ func BlockBatch(place Placement, content []Para, look Look, why, assignee, mark 
 	// change what the guard has already judged.
 	raw, _ := json.Marshal(body)
 	return raw
+}
+
+// styleRequests is the look of a block's new paragraphs, in the order it must
+// be applied: the named style and the paragraph half of the look on each
+// paragraph, one request clearing the marks the insert inherited, the text half
+// of the look, and the block's own marks last. BlockBatch's comment says why
+// the order is what it is. It is one function because a block proposed and a
+// block written directly, DirectBlock, must look the same.
+func styleRequests(l blockLayout, place Placement, content []Para, look Look, continues bool) []any {
+	var reqs []any
+	add := func(kind string, body map[string]any) {
+		reqs = append(reqs, map[string]any{kind: body})
+	}
+	for i, p := range content {
+		if place.AtEnd && i == len(content)-1 {
+			// That paragraph owns the body's old final mark, and MEASURED.md
+			// row 7 came back with one suggestion id because nothing restated
+			// it. PlaceAfter has already refused an anchor that is not plain
+			// body text, so the style this paragraph inherits from that mark is
+			// the style the block asked for.
+			continue
+		}
+		style := docsreq.NewFields()
+		style.Put("namedStyleType", p.Style)
+		if para, _ := lookOf(look, content, i, continues); para != nil && !para.Empty() {
+			for _, name := range strings.Split(para.Mask(), ",") {
+				style.Put(name, para.Set[name])
+			}
+		}
+		add("updateParagraphStyle", map[string]any{
+			"range":          spanOf(l.Paras[i].Start, l.Paras[i].End),
+			"paragraphStyle": style.Set,
+			"fields":         style.Mask(),
+		})
+	}
+	add("updateTextStyle", map[string]any{
+		"range":     spanOf(place.Insert, place.Insert+utf16Len(l.Text)),
+		"textStyle": map[string]any{},
+		"fields":    clearedMarks,
+	})
+	for _, s := range textLookStretches(look, content, continues) {
+		add("updateTextStyle", map[string]any{
+			"range":     spanOf(l.Paras[s.from].Start, l.Paras[s.to].End),
+			"textStyle": s.text.Set,
+			"fields":    s.text.Mask(),
+		})
+	}
+	for i, p := range content {
+		at := l.Paras[i].Start
+		for _, r := range p.Runs {
+			end := at + utf16Len(r.Text)
+			if set, mask := runMarks(r); mask != "" {
+				add("updateTextStyle", map[string]any{
+					"range":     spanOf(at, end),
+					"textStyle": set,
+					"fields":    mask,
+				})
+			}
+			at = end
+		}
+	}
+	return reqs
 }
 
 // runMarks is one run's style object and the mask that names it, built in one

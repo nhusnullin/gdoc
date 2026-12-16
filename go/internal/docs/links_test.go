@@ -248,3 +248,22 @@ func TestAGlyphOfNONEIsNotANumberedList(t *testing.T) {
 		t.Errorf("a level with a NONE glyph = %+v, want neither ordered nor a glyph", got)
 	}
 }
+
+func TestAParagraphKeepsTheSpaceItStates(t *testing.T) {
+	raw := []byte(`{"documentId":"D","revisionId":"R","tabs":[{"tabProperties":{"tabId":"t.0"},"documentTab":{"body":{"content":[` +
+		`{"startIndex":1,"endIndex":5,"paragraph":{"elements":[{"startIndex":1,"endIndex":5,"textRun":{"content":"One\n","textStyle":{}}}],` +
+		`"paragraphStyle":{"namedStyleType":"NORMAL_TEXT","spaceAbove":{"unit":"PT"},"spaceBelow":{"magnitude":3,"unit":"PT"}}}},` +
+		`{"startIndex":5,"endIndex":9,"paragraph":{"elements":[{"startIndex":5,"endIndex":9,"textRun":{"content":"Two\n","textStyle":{}}}],` +
+		`"paragraphStyle":{"namedStyleType":"NORMAL_TEXT","spaceAbove":{"magnitude":6,"unit":"PT"}}}}]}}}]}`)
+	d, err := Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := paragraphs(d.Tabs[0].Body)
+	if ps[0].SpaceAbovePt != 0 || ps[0].SpaceBelowPt != 3 {
+		t.Errorf("the first paragraph states 0pt above and 3pt below, got %g and %g", ps[0].SpaceAbovePt, ps[0].SpaceBelowPt)
+	}
+	if ps[1].SpaceAbovePt != 6 || ps[1].SpaceBelowPt != 0 {
+		t.Errorf("the second paragraph states 6pt above and nothing below, got %g and %g", ps[1].SpaceAbovePt, ps[1].SpaceBelowPt)
+	}
+}

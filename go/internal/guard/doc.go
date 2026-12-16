@@ -460,7 +460,7 @@
 // prelude phase in front of it does make the writeMode claim, and
 // internal/prelude says why it is unprobed too.
 //
-// # A fourth write level, and the two grammars it carries
+// # A fourth write level, and the three grammars it carries
 //
 // LevelEdit is the one place a handed-in document's words change without a
 // suggestion, and GrantEdit is the only door to it. Nail's decision of
@@ -480,7 +480,7 @@
 // the pins. The level carries no Drive PATCH, for the reason LevelInPlace
 // carries none: TestTheEditLevelDoesNotReachTheDriveFile.
 //
-// A batch at this level is one of two exact grammars, and it is judged before
+// A batch at this level is one of three exact grammars, and it is judged before
 // any other rule about a request kind. The order is the point: judgeRequests
 // lets a granted rejectSuggestion through before it asks about the level, so a
 // grammar checked after that would carry another door's grant on a document an
@@ -558,7 +558,65 @@
 //
 // The 1000 unit ceiling on a delete and on an insert is a ceiling under the
 // span grant and not the bound. TestAnEditSpanOverTheCeilingIsRefused is the
-// pin.
+// pin, and TestABlockEditOverTheCeilingIsRefused for a block.
+//
+// # The third grammar: a block
+//
+// Nail's decision of 2026-12-16, DECISIONS.md: edit mode writes whole new
+// paragraphs behind a quoted one, in the house look, painted yellow. Before
+// it a new list had no route in edit mode, so a session wrote one around gdoc
+// and every item took the gap of the paragraph it landed behind (GD-59).
+//
+// The grant is one index, written as the span that is empty there, for the
+// EditBlock kind, and the grammar is picked by the grant and never by the
+// batch's shape: a block opens with an insertText as an edit does, so a batch
+// that chose its own grammar could ask for the looser one.
+// TestABlockGrantIsForOneGrammarAndOneBatch and
+// TestAnUnreadableBlockGrantOpensNothing are the pins.
+//
+// The batch is, in order: one insertText at exactly the granted index; one
+// deleteParagraphBullets over exactly what it inserted; any number of
+// updateParagraphStyle, updateTextStyle and createParagraphBullets whose
+// ranges lie wholly inside the insertion; and the
+// paint, an updateTextStyle over exactly the insertion whose mask is exactly
+// backgroundColor and whose style is exactly the edit yellow, last. Nothing
+// else is carried, so there is no delete, no second insert, no comment, no
+// chip and no named range. TestABlockEditInsertsAtTheGrantedIndex,
+// TestABlockEditStylesNothingOutsideItsInsertion and
+// TestABlockEditDeletesNothing are the pins.
+//
+// The text ends in a newline and does not begin with one, and carries no
+// control character but the newline. So the insertion is whole paragraphs.
+// Text with no final newline joins the paragraph behind, whose own mark would
+// then sit inside the last new paragraph and be restyled with it. Text that
+// opens with a newline is the shape a block takes after a document's last
+// paragraph, which hands the mark in front to the block. A tab is refused
+// because createParagraphBullets reads leading tabs as depth and removes
+// them, which moves every index behind. TestABlockEditEndsInAParagraphMark
+// and TestABlockEditCarriesNoTab are the pins. What the guard cannot see is
+// that the index is the start of a paragraph: that is the grant's word, as a
+// span is for an edit.
+//
+// The bullets come off the whole insertion before any are given, and the
+// trust guardian's veto is why. New text takes the list of the paragraph it
+// lands in front of, and a preset over an inherited list turns that whole
+// list (MEASURED.md, "A block of new paragraphs, proposed in one SUGGEST
+// batch"). As a suggestion a person can reject that; written directly it
+// would renumber the author's list outside the paint, where `seen` never
+// finds it. Off the list first, a preset is given to paragraphs that are in
+// no list. Each paragraph is given one once: the lists come in rising order
+// over whole paragraphs, never overlap, and no bullets come off again in
+// between. A preset that matches the list in front may join it, which adds an
+// item and turns nothing, and a second preset over that paragraph is what
+// would turn the author's list, so there is no second. The presets are a
+// closed list of two, the disc and the numbered, so a checkbox has no shape
+// here. TestABlockEditTakesBulletsOffItsWholeInsertionFirst and
+// TestABlockEditGivesEachParagraphOneList are the pins.
+//
+// No mask between the insert and the paint names a background, a shading or
+// `*`, which would reset every field the request did not state, the
+// background among them. So the paint is the one request that decides the
+// colour, and it is the last. TestOnlyThePaintNamesABackground is the pin.
 //
 // The edit yellow is #FFF59D, outside the house palette on purpose. The clear
 // finds its runs by that exact colour, so a colour the house also uses would

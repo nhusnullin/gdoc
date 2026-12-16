@@ -90,10 +90,12 @@
 //   - propose <url> --from [--md] [--folder] [--edit]: a change as a
 //     suggestion, either words inside one paragraph or a block of new
 //     paragraphs. internal/propose. With --edit, which only the command line
-//     can say, each words entry is written directly and painted yellow
-//     instead, through the edit level in internal/guard and the writer in
-//     internal/edit: TestEditModeIsOnlyTheFlagOnTheLine and
-//     TestProposeEditWritesTheWordsDirectlyAndPaintsThem. A block may hold a task list, and this room puts the
+//     can say, each words entry and each block that names after is written
+//     directly and painted yellow instead, the block in the house look a
+//     block suggestion takes, through the edit level in internal/guard and
+//     the writer in internal/edit: TestEditModeIsOnlyTheFlagOnTheLine,
+//     TestProposeEditWritesTheWordsDirectlyAndPaintsThem and
+//     TestProposeEditWritesABlockDirectlyWithTheHouseGaps. A block may hold a task list, and this room puts the
 //     domain in effect on every entry of the file, so a bare "@anna" owner is
 //     finished where there is a domain and the run is refused by name where
 //     there is none, before the session is opened:

@@ -102,10 +102,27 @@ var (
 	change      = propose.Proposal{Quoted: "old words", Replacement: "new words", Why: "The register says new."}
 )
 
-func TestAnEditIsWordsForWords(t *testing.T) {
-	block := propose.Proposal{Kind: propose.KindBlock, After: "The old words stay here.", Content: "A new paragraph.", Why: "Missing."}
-	if err := Check(block, mark); err == nil || !strings.Contains(err.Error(), "suggestion") {
-		t.Errorf("a block entry must be refused and sent to a run without --edit, got %v", err)
+func TestAnEditIsWordsOrABlockAfter(t *testing.T) {
+	block := propose.Proposal{Kind: propose.KindBlock, After: "The old words stay here.", Content: "A new paragraph.\n\n- One\n- Two", Why: "Missing."}
+	if err := Check(block, mark); err != nil {
+		t.Errorf("a block that goes after a paragraph must pass, got %v", err)
+	}
+	replace := propose.Proposal{Kind: propose.KindBlock, ReplaceFrom: "The old", ReplaceTo: "stay here.", Content: "A new paragraph.", Why: "Rewritten."}
+	if err := Check(replace, mark); err == nil || !strings.Contains(err.Error(), "suggestion") {
+		t.Errorf("a replace block deletes paragraphs and must stay a suggestion, got %v", err)
+	}
+	task := propose.Proposal{Kind: propose.KindBlock, After: "The old words stay here.", Content: "- [ ] ask the board", Why: "A task."}
+	if err := Check(task, mark); err == nil || !strings.Contains(err.Error(), "suggestion") {
+		t.Errorf("a task list must stay a suggestion, got %v", err)
+	}
+	// 999 letters and the paragraph mark are 1000 units, and one more is 1001.
+	blockAtCeiling := propose.Proposal{Kind: propose.KindBlock, After: "The old words stay here.", Content: strings.Repeat("a", 999), Why: "Long."}
+	if err := Check(blockAtCeiling, mark); err != nil {
+		t.Errorf("a block of 1000 units must pass, got %v", err)
+	}
+	longBlock := propose.Proposal{Kind: propose.KindBlock, After: "The old words stay here.", Content: strings.Repeat("a", 1000), Why: "Long."}
+	if err := Check(longBlock, mark); err == nil || !strings.Contains(err.Error(), "1001") {
+		t.Errorf("a block of 1001 units must be refused by its size, got %v", err)
 	}
 	if err := Check(propose.Proposal{Quoted: "old words", Why: "Gone."}, mark); err == nil {
 		t.Error("an edit that replaces words with nothing must be refused: there would be nothing to paint")
